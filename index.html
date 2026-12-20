@@ -18,6 +18,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-syste
 main{max-width:1200px;margin:0 auto;padding:16px}
 h1{font-size:1.45rem;margin:0 0 4px}
 h2{font-size:1.15rem;margin:22px 0 4px}
+h3.wk{font-size:1rem;margin:16px 0 4px}
 .muted{color:var(--muted)}
 .small{font-size:.85rem}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
@@ -152,6 +153,14 @@ function renderAll(){
  h+=A.length?table("all-combined",COLS["all"],sorted(A,"all-combined")):'<p class="muted">No tests.</p>';
  el.innerHTML=h;
 }
+var MONS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function weekMonday(iso){var p=String(iso||"").split("-");if(p.length!==3)return "";var d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2],12));var back=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-back);return d.toISOString().slice(0,10);}
+function weekLabel(key){var p=key.split("-");var a=new Date(Date.UTC(+p[0],+p[1]-1,+p[2],12));var b=new Date(a.getTime());b.setUTCDate(b.getUTCDate()+6);
+ var fa=MONS[a.getUTCMonth()]+" "+a.getUTCDate(),fb=MONS[b.getUTCMonth()]+" "+b.getUTCDate();
+ if(a.getUTCFullYear()!==b.getUTCFullYear())return "Week of "+fa+", "+a.getUTCFullYear()+" \u2013 "+fb+", "+b.getUTCFullYear();
+ return "Week of "+fa+" \u2013 "+fb+", "+a.getUTCFullYear();}
+function byWeek(rows){var keys=[],map={};rows.forEach(function(r){var k=weekMonday(r._date);if(!k)return;if(!map[k]){map[k]=[];keys.push(k);}map[k].push(r);});keys.sort();
+ return keys.map(function(k){return {key:k,label:weekLabel(k),rows:map[k].slice().sort(function(a,b){return cmp(a,b,"TEST DATE");})};});}
 function render(){
  var up=document.getElementById("view-up"),bl=document.getElementById("view-bl");
  var al=document.getElementById("view-all");
@@ -168,6 +177,11 @@ function render(){
   if(g[4]==="month"&&rows.length){var sc={};rows.forEach(function(r){sc[r.status]=(sc[r.status]||0)+1;});
    h+='<p class="small">'+Object.keys(sc).sort().map(function(k){return statusChip(k)+' '+sc[k];}).join(" &nbsp;·&nbsp; ")+'. Greyed rows are past, completed or cancelled tests.</p>';}
   h+=rows.length?table("up-"+g[0],g[4]==="month"?COLS.month:COLS.week,sorted(rows,"up-"+g[0])):'<p class="muted">No tests match.</p>';});
+ var bw=byWeek(D.upcoming.filter(f));
+ var bwTotal=bw.reduce(function(n,w){return n+w.rows.length;},0);
+ h+='<h2>By Week ('+bwTotal+')</h2><p class="muted small">All upcoming tests grouped by Monday\u2013Sunday week, in date order. Only weeks with at least one test are shown.</p>';
+ if(bw.length){bw.forEach(function(w){h+='<h3 class="wk">'+esc(w.label)+' ('+w.rows.length+')</h3>'+table("up-bw-"+w.key,COLS.week,sorted(w.rows,"up-bw-"+w.key));});}
+ else{h+='<p class="muted">No tests match.</p>';}
  if(D.dupCount){h+='<div class="callout">'+esc(D.dupNote)+'</div>';}
  up.innerHTML=h;
  var brows=D.backlog.filter(function(r){return state.blVendor==="All"||r.COMPANY===state.blVendor;});
